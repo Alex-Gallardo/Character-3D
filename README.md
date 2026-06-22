@@ -1,36 +1,97 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Visor de modelos GLB — scaffold MVP
 
-## Getting Started
+Next.js (App Router) + TypeScript + Supabase + react-three-fiber.
+Subís archivos `.glb`, se guardan en Supabase, y los visualizás con rotación,
+zoom y paneo en el navegador.
 
-First, run the development server:
+> Config de este scaffold: bucket **público**, **sin auth**. Es el camino más
+> corto a un MVP que funciona. Ver "Hacia producción" al final.
+
+---
+
+## Las tres capas (para tenerlo claro)
+
+1. **Almacenar** el binario → Supabase Storage (bucket `models`).
+2. **Metadatos** (nombre, url, tamaño, fecha) → tabla `models` en Postgres.
+3. **Renderizar y rotar** → Three.js vía react-three-fiber, en el navegador.
+
+Supabase no sabe nada de 3D (para él un GLB es un binario cualquiera) y
+Three.js no sabe nada de tu base de datos (solo necesita una URL). Son mundos
+separados que vos conectás.
+
+---
+
+## Pasos para correrlo
+
+### 1. Dependencias
+
+```bash
+npm install three @react-three/fiber @react-three/drei @supabase/supabase-js
+npm install -D @types/three
+```
+
+### 2. Copiá los archivos a tu proyecto
+
+```
+lib/supabase.ts
+components/ModelViewer.tsx
+components/UploadModel.tsx
+app/page.tsx
+app/glb-viewer.css
+```
+
+> Los imports usan el alias `@/` (configurado por defecto en `create-next-app`
+> con TypeScript). Si no lo tenés, ajustá los imports a rutas relativas.
+
+### 3. Configurá Supabase
+
+1. Creá un proyecto en [supabase.com](https://supabase.com).
+2. Abrí el **SQL Editor**, pegá todo `supabase/setup.sql` y ejecutá.
+   Esto crea el bucket, la tabla y las políticas RLS de una.
+
+### 4. Variables de entorno
+
+Copiá `.env.local.example` a `.env.local` y completá `NEXT_PUBLIC_SUPABASE_URL`
+y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (dashboard → Project Settings → API).
+
+### 5. Corré
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Para probar sin tener un `.glb` propio, descargá uno de muestra del repo
+oficial de Khronos (glTF-Sample-Assets) y subilo por la dropzone.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Cómo funciona "rotar el modelo"
 
-## Learn More
+En `ModelViewer.tsx`, `<OrbitControls />` de drei te da rotación + zoom + paneo
+con mouse y touch sin escribir matemática de cámara. Si querés giro automático,
+agregale la prop `autoRotate`.
 
-To learn more about Next.js, take a look at the following resources:
+`<Stage />` resuelve el clásico "lo subí y se ve todo negro": un GLB sin luces
+no se ilumina solo. Stage agrega luz y entorno, y encuadra el modelo solo.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Tres cosas que te van a morder (en orden de probabilidad)
 
-## Deploy on Vercel
+1. **RLS.** Si la tabla devuelve 0 filas o la subida falla sin razón aparente,
+   casi seguro son las políticas. Reejecutá `setup.sql`.
+2. **"window is not defined".** El visor DEBE importarse con `dynamic(..., { ssr:false })`,
+   como en `app/page.tsx`. Three.js no corre en el servidor.
+3. **Modelos pesados.** Los GLB pueden pesar mucho. Si vas a aceptar archivos
+   grandes, mirá compresión DRACO (`useGLTF(url, true)`).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Hacia producción (cuando agregues login)
+
+- Bucket **privado** + `createSignedUrl(path, 3600)` en vez de `getPublicUrl`.
+- Agregá una columna `owner uuid` a la tabla.
+- Cambiá las políticas: `using (auth.uid() = owner)` en vez de `using (true)`.
+- En el upload, prefijá el path con el `userId`: `${userId}/${...}`.
+- Movés la subida a un Route Handler/Server Action si querés validar en el server.
+```
