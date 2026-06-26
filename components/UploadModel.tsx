@@ -64,7 +64,19 @@ export default function UploadModel({ userId, onUploaded }: Props) {
   return (
     <div
       className={`dropzone ${dragging ? "is-dragging" : ""} ${busy ? "is-busy" : ""}`}
-      onClick={() => inputRef.current?.click()}
+      role="button"
+      tabIndex={busy ? -1 : 0}
+      aria-disabled={busy}
+      aria-label="Seleccionar un archivo GLB para subir"
+      onClick={() => {
+        if (!busy) inputRef.current?.click();
+      }}
+      onKeyDown={(event) => {
+        if (!busy && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          inputRef.current?.click();
+        }
+      }}
       onDragOver={(event) => {
         event.preventDefault();
         setDragging(true);
