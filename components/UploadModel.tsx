@@ -1,21 +1,18 @@
-// components/UploadModel.tsx
 "use client";
 
 import { useRef, useState } from "react";
 import { supabase, BUCKET } from "@/lib/supabase";
 
 type Props = {
-  // Se dispara cuando una subida termina bien, para que el padre refresque la lista.
+  userId: string;
   onUploaded: () => void;
 };
 
-// Limpia el nombre del archivo para que sea seguro como path en Storage
-// (sin espacios ni caracteres raros que rompan la URL).
 function safeName(name: string) {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_");
 }
 
-export default function UploadModel({ onUploaded }: Props) {
+export default function UploadModel({ userId, onUploaded }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -24,7 +21,6 @@ export default function UploadModel({ onUploaded }: Props) {
   async function handleFile(file: File) {
     setError(null);
 
-    // Validación: solo aceptamos .glb.
     if (!file.name.toLowerCase().endsWith(".glb")) {
       setError("Ese archivo no es .glb. Solo se aceptan modelos GLB.");
       return;
@@ -32,11 +28,8 @@ export default function UploadModel({ onUploaded }: Props) {
 
     setBusy(true);
     try {
-      // path único: timestamp + nombre saneado. Evita pisar archivos con el
-      // mismo nombre. (Con auth acá iría `${userId}/...`).
-      const path = `${Date.now()}-${safeName(file.name)}`;
+      const path = `${userId}/${Date.now()}-${safeName(file.name)}`;
 
-      // 1. Sube el binario al bucket de Storage.
       const { error: uploadError } = await supabase.storage
         .from(BUCKET)
         .upload(path, file, {
@@ -45,22 +38,22 @@ export default function UploadModel({ onUploaded }: Props) {
         });
       if (uploadError) throw uploadError;
 
-      // 2. Bucket público => URL directa y permanente.
-      const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
-      const url = data.publicUrl;
+      const { data: signedData, error: signedError } = await supabase.storage
+        .from(BUCKET)
+        .createSignedUrl(path, 60 * 60);
+      if (signedError) throw signedError;
 
-      // 3. Guarda los metadatos en la tabla para poder listarlos después.
       const { error: dbError } = await supabase.from("models").insert({
         name: file.name,
+        owner: userId,
         path,
-        url,
+        url: signedData.signedUrl,
         size_bytes: file.size,
       });
       if (dbError) throw dbError;
 
       onUploaded();
     } catch (err) {
-      // Mensaje claro y accionable: el error más común acá es RLS mal configurada.
       const msg = err instanceof Error ? err.message : "Error desconocido";
       setError(`No se pudo subir: ${msg}`);
     } finally {
@@ -72,16 +65,16 @@ export default function UploadModel({ onUploaded }: Props) {
     <div
       className={`dropzone ${dragging ? "is-dragging" : ""} ${busy ? "is-busy" : ""}`}
       onClick={() => inputRef.current?.click()}
-      onDragOver={(e) => {
-        e.preventDefault();
+      onDragOver={(event) => {
+        event.preventDefault();
         setDragging(true);
       }}
       onDragLeave={() => setDragging(false)}
-      onDrop={(e) => {
-        e.preventDefault();
+      onDrop={(event) => {
+        event.preventDefault();
         setDragging(false);
-        const file = e.dataTransfer.files?.[0];
-        if (file) handleFile(file);
+        const file = event.dataTransfer.files?.[0];
+        if (file) void handleFile(file);
       }}
     >
       <input
@@ -89,19 +82,19 @@ export default function UploadModel({ onUploaded }: Props) {
         type="file"
         accept=".glb"
         hidden
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) handleFile(file);
-          e.target.value = ""; // permite volver a elegir el mismo archivo
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void handleFile(file);
+          event.target.value = "";
         }}
       />
 
       {busy ? (
-        <p className="dropzone__title">Subiendo…</p>
+        <p className="dropzone__title">Subiendo...</p>
       ) : (
         <>
-          <p className="dropzone__title">Arrastrá un .glb o hacé clic</p>
-          <p className="dropzone__hint">Se sube a Supabase Storage</p>
+          <p className="dropzone__title">Arrastra un .glb o haz clic</p>
+          <p className="dropzone__hint">Se guarda en tu espacio privado</p>
         </>
       )}
 

@@ -1,97 +1,98 @@
-# Visor de modelos GLB — scaffold MVP
+# GLB Viewer
 
-Next.js (App Router) + TypeScript + Supabase + react-three-fiber.
-Subís archivos `.glb`, se guardan en Supabase, y los visualizás con rotación,
-zoom y paneo en el navegador.
+Visor privado de modelos GLB con Next.js, Supabase Auth, Supabase Storage y
+React Three Fiber.
 
-> Config de este scaffold: bucket **público**, **sin auth**. Es el camino más
-> corto a un MVP que funciona. Ver "Hacia producción" al final.
+La app permite:
 
----
+- Crear cuenta o iniciar sesión con email y contraseña.
+- Iniciar sesión con Google.
+- Subir archivos `.glb` a un bucket privado de Supabase.
+- Listar y visualizar solo los modelos del usuario autenticado.
+- Rotar, acercar y mover el modelo con controles de Three.js.
 
-## Las tres capas (para tenerlo claro)
+## Requisitos
 
-1. **Almacenar** el binario → Supabase Storage (bucket `models`).
-2. **Metadatos** (nombre, url, tamaño, fecha) → tabla `models` en Postgres.
-3. **Renderizar y rotar** → Three.js vía react-three-fiber, en el navegador.
+- Node.js compatible con Next.js 16.
+- Un proyecto de Supabase.
+- Email Auth habilitado en Supabase.
+- Google Auth configurado si quieres usar el botón de Google.
 
-Supabase no sabe nada de 3D (para él un GLB es un binario cualquiera) y
-Three.js no sabe nada de tu base de datos (solo necesita una URL). Son mundos
-separados que vos conectás.
-
----
-
-## Pasos para correrlo
-
-### 1. Dependencias
+## Instalación
 
 ```bash
-npm install three @react-three/fiber @react-three/drei @supabase/supabase-js
-npm install -D @types/three
+npm install
 ```
 
-### 2. Copiá los archivos a tu proyecto
+Copia el archivo de entorno:
 
-```
-lib/supabase.ts
-components/ModelViewer.tsx
-components/UploadModel.tsx
-app/page.tsx
-app/glb-viewer.css
+```bash
+cp env.local.example .env.local
 ```
 
-> Los imports usan el alias `@/` (configurado por defecto en `create-next-app`
-> con TypeScript). Si no lo tenés, ajustá los imports a rutas relativas.
+Completa:
 
-### 3. Configurá Supabase
+```bash
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+```
 
-1. Creá un proyecto en [supabase.com](https://supabase.com).
-2. Abrí el **SQL Editor**, pegá todo `supabase/setup.sql` y ejecutá.
-   Esto crea el bucket, la tabla y las políticas RLS de una.
+Los valores están en Supabase Dashboard -> Project Settings -> API.
 
-### 4. Variables de entorno
+## Configurar Supabase
 
-Copiá `.env.local.example` a `.env.local` y completá `NEXT_PUBLIC_SUPABASE_URL`
-y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (dashboard → Project Settings → API).
+1. Abre Supabase Dashboard.
+2. Ve a SQL Editor.
+3. Ejecuta todo el contenido de `setup.sql`.
 
-### 5. Corré
+Esto crea o actualiza:
+
+- Bucket privado `models`.
+- Tabla `public.models`.
+- Columna `owner` vinculada a `auth.users`.
+- Políticas RLS para que cada usuario acceda solo a sus modelos.
+- Políticas de Storage por carpeta de usuario.
+
+## Auth con email
+
+En Supabase Dashboard:
+
+1. Ve a Authentication -> Providers.
+2. Activa Email.
+3. Decide si quieres requerir confirmación por correo.
+
+Si la confirmación está activa, el usuario debe revisar su correo al crear la cuenta.
+
+## Auth con Google
+
+En Supabase Dashboard:
+
+1. Ve a Authentication -> Providers -> Google.
+2. Activa Google.
+3. Configura el Client ID y Client Secret de Google Cloud.
+4. En Google Cloud agrega el callback URL que muestra Supabase para Google.
+5. En Supabase Authentication -> URL Configuration agrega tu URL local como redirect:
+
+```text
+http://localhost:3000
+```
+
+En producción agrega también el dominio final.
+
+## Desarrollo
 
 ```bash
 npm run dev
 ```
 
-Para probar sin tener un `.glb` propio, descargá uno de muestra del repo
-oficial de Khronos (glTF-Sample-Assets) y subilo por la dropzone.
+Luego abre:
 
----
+```text
+http://localhost:3000
+```
 
-## Cómo funciona "rotar el modelo"
+## Verificación
 
-En `ModelViewer.tsx`, `<OrbitControls />` de drei te da rotación + zoom + paneo
-con mouse y touch sin escribir matemática de cámara. Si querés giro automático,
-agregale la prop `autoRotate`.
-
-`<Stage />` resuelve el clásico "lo subí y se ve todo negro": un GLB sin luces
-no se ilumina solo. Stage agrega luz y entorno, y encuadra el modelo solo.
-
----
-
-## Tres cosas que te van a morder (en orden de probabilidad)
-
-1. **RLS.** Si la tabla devuelve 0 filas o la subida falla sin razón aparente,
-   casi seguro son las políticas. Reejecutá `setup.sql`.
-2. **"window is not defined".** El visor DEBE importarse con `dynamic(..., { ssr:false })`,
-   como en `app/page.tsx`. Three.js no corre en el servidor.
-3. **Modelos pesados.** Los GLB pueden pesar mucho. Si vas a aceptar archivos
-   grandes, mirá compresión DRACO (`useGLTF(url, true)`).
-
----
-
-## Hacia producción (cuando agregues login)
-
-- Bucket **privado** + `createSignedUrl(path, 3600)` en vez de `getPublicUrl`.
-- Agregá una columna `owner uuid` a la tabla.
-- Cambiá las políticas: `using (auth.uid() = owner)` en vez de `using (true)`.
-- En el upload, prefijá el path con el `userId`: `${userId}/${...}`.
-- Movés la subida a un Route Handler/Server Action si querés validar en el server.
+```bash
+npm run lint
 ```
