@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import AppHeader from "@/components/AppHeader";
+import ARLauncher from "@/components/ARLauncher";
 import AuthView from "@/components/AuthView";
 import { useSession } from "@/hooks/useSession";
 import {
@@ -129,6 +130,14 @@ export default function ModelDetailPage() {
               <span>Pellizca para acercar</span>
             </div>
           </section>
+
+          <ARLauncher
+            key={`ar-${model.url}`}
+            url={model.url}
+            title={getModelTitle(model.name)}
+            modelId={model.id}
+            userId={session.user.id}
+          />
 
           <section className="detail-info" aria-label="Información del modelo">
             <div>

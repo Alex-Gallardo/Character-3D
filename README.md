@@ -17,6 +17,9 @@ modelos y los visualiza directamente en el navegador.
 - Politicas RLS para aislar modelos por usuario.
 - URLs firmadas temporales para visualizar archivos privados.
 - Visor 3D con rotacion, zoom y paneo.
+- Realidad aumentada con Quick Look en iOS y Scene Viewer/WebXR en Android.
+- Conversion automatica de GLB a USDZ durante la subida.
+- Cache privado por modelo para que el iPhone no convierta al abrir la camara.
 - Interfaz responsive con estilo oscuro, suave y enfocado en modelos 3D.
 
 ## Stack
@@ -26,7 +29,7 @@ modelos y los visualiza directamente en el navegador.
 | Framework | Next.js App Router |
 | Lenguaje | TypeScript |
 | UI | React |
-| 3D | Three.js, React Three Fiber, Drei |
+| 3D y AR | Three.js, React Three Fiber, Drei, model-viewer |
 | Auth | Supabase Auth |
 | Storage | Supabase Storage |
 | Base de datos | Supabase Postgres |
@@ -40,9 +43,11 @@ app/
   glb-viewer.css   Estilos de login, layout y visor
 components/
   AuthView.tsx     Login, registro y Google OAuth
+  ARLauncher.tsx   Preparacion y apertura del modelo en AR
   UploadModel.tsx  Subida privada de modelos GLB
   ModelViewer.tsx  Canvas WebGL con controles 3D
 lib/
+  ar.ts            Conversion USDZ y fallbacks nativos de AR
   supabase.ts      Cliente Supabase del navegador
 setup.sql          Bucket, tabla y politicas RLS
 ```
@@ -97,6 +102,30 @@ Cada archivo se guarda con esta forma:
 ```
 
 Eso permite que Supabase limite el acceso al propietario del archivo.
+
+Durante la subida de un modelo, la app intenta generar y guardar una version
+USDZ privada en:
+
+```text
+{userId}/ar/{modelId}.usdz
+```
+
+Los USDZ grandes se envian con TUS en fragmentos reanudables. Las visitas desde
+iPhone reutilizan el archivo mediante una URL firmada cuando existe. Si el USDZ
+supera el limite de Storage, se genera localmente en el iPhone y se entrega a
+Quick Look sin subirlo. Esta conversion tiene un limite de 120 segundos y nunca
+debe quedar cargando indefinidamente. En escritorio solo se consulta la cache;
+no se ejecutan conversiones pesadas en segundo plano.
+
+## Realidad aumentada
+
+- iPhone y iPad abren el USDZ con AR Quick Look desde un enlace `rel="ar"`.
+- Android usa WebXR y, cuando no esta disponible, un intent explicito de Scene
+  Viewer.
+- El dominio de produccion debe usar HTTPS para habilitar las APIs de camara y
+  WebXR.
+- El dispositivo aun debe contar con soporte de ARKit o ARCore para detectar
+  superficies y anclar el modelo correctamente.
 
 ## Autenticacion con email
 

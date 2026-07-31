@@ -2,6 +2,10 @@
 
 import { useRef, useState } from "react";
 import { supabase, BUCKET } from "@/lib/supabase";
+import {
+  prepareUploadedModelForAR,
+  type ARPreparationStage,
+} from "@/lib/ar";
 
 type Props = {
   userId: string;
@@ -12,10 +16,18 @@ function safeName(name: string) {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_");
 }
 
+const arStageLabels: Record<ARPreparationStage, string> = {
+  checking: "Comprobando versión AR...",
+  converting: "Convirtiendo a USDZ...",
+  uploading: "Guardando versión AR...",
+  signing: "Finalizando versión AR...",
+};
+
 export default function UploadModel({ userId, onUploaded }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [busyLabel, setBusyLabel] = useState("Subiendo...");
   const [error, setError] = useState<string | null>(null);
 
   async function handleFile(file: File) {
@@ -27,6 +39,7 @@ export default function UploadModel({ userId, onUploaded }: Props) {
     }
 
     setBusy(true);
+    setBusyLabel("Subiendo modelo...");
     try {
       const path = `${userId}/${Date.now()}-${safeName(file.name)}`;
 
@@ -43,14 +56,34 @@ export default function UploadModel({ userId, onUploaded }: Props) {
         .createSignedUrl(path, 60 * 60);
       if (signedError) throw signedError;
 
-      const { error: dbError } = await supabase.from("models").insert({
-        name: file.name,
-        owner: userId,
-        path,
-        url: signedData.signedUrl,
-        size_bytes: file.size,
-      });
+      const { data: createdModel, error: dbError } = await supabase
+        .from("models")
+        .insert({
+          name: file.name,
+          owner: userId,
+          path,
+          url: signedData.signedUrl,
+          size_bytes: file.size,
+        })
+        .select("id")
+        .single();
       if (dbError) throw dbError;
+
+      try {
+        setBusyLabel("Preparando realidad aumentada...");
+        await prepareUploadedModelForAR({
+          file,
+          userId,
+          modelId: createdModel.id as string,
+          onStage: (stage) => setBusyLabel(arStageLabels[stage]),
+        });
+      } catch (arError: unknown) {
+        const message =
+          arError instanceof Error ? arError.message : "Error desconocido";
+        setError(
+          `El modelo se subió correctamente, pero su versión AR quedó pendiente: ${message}`
+        );
+      }
 
       onUploaded();
     } catch (err) {
@@ -102,7 +135,7 @@ export default function UploadModel({ userId, onUploaded }: Props) {
       />
 
       {busy ? (
-        <p className="dropzone__title">Subiendo...</p>
+        <p className="dropzone__title">{busyLabel}</p>
       ) : (
         <>
           <p className="dropzone__title">Arrastra un .glb o haz clic</p>
