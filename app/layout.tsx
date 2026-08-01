@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./glb-viewer.css";
+import "./studio.css";
 
 export const metadata: Metadata = {
-  title: "GLB Viewer",
-  description: "Visor privado de modelos GLB con Supabase Auth.",
+  title: {
+    default: "GLB Studio | Colecciones 3D",
+    template: "%s | GLB Studio",
+  },
+  description: "Catalogo de colecciones y piezas 3D listo para explorar, visualizar y descargar.",
 };
 
 export default function RootLayout({

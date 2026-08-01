@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Styleguide | GLB Studio",
+  title: "Styleguide v1.1 | GLB Studio",
   description: "Guía visual y técnica para desarrollar interfaces de GLB Studio.",
 };
 
@@ -51,6 +51,7 @@ const navigation = [
   ["06", "Estados", "estados"],
   ["07", "Responsive", "responsive"],
   ["08", "Checklist", "checklist"],
+  ["09", "Producto", "producto"],
 ];
 
 function SectionTitle({
@@ -460,6 +461,35 @@ export default function StyleguidePage() {
               <li><span>07</span>La animación respeta prefers-reduced-motion.</li>
               <li><span>08</span>Lint, TypeScript y build terminan sin errores.</li>
             </ul>
+          </section>
+
+          <section className="sg-section" id="producto">
+            <SectionTitle
+              index="09"
+              title="Patrones de producto"
+              copy="Reglas añadidas para el catálogo público y el panel editorial."
+            />
+            <div className="sg-principles">
+              <article>
+                <span>01</span>
+                <h3>Publicación explícita</h3>
+                <p>Borrador, publicado y archivado siempre se muestran con texto y color; publicar nunca es una consecuencia implícita de guardar.</p>
+              </article>
+              <article>
+                <span>02</span>
+                <h3>Archivos verificables</h3>
+                <p>GLB y preview presentan nombre, límites y visor previo. Los reemplazos conservan el archivo anterior hasta guardar el registro.</p>
+              </article>
+              <article>
+                <span>03</span>
+                <h3>Panel responsive</h3>
+                <p>La navegación cambia de barra móvil a sidebar desde 800 px; tablas pueden desplazarse sin romper el viewport.</p>
+              </article>
+            </div>
+            <div className="sg-note">
+              <span>Analítica responsable</span>
+              <p>Mostrar totales, tendencias y popularidad sin exponer IP, fingerprint ni identificadores personales innecesarios.</p>
+            </div>
           </section>
 
           <footer className="sg-footer">
