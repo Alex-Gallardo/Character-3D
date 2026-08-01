@@ -20,6 +20,9 @@
 # production
 /build
 
+# copied from @8thwall/engine-binary during install/build
+/public/vendor/8thwall/
+
 # misc
 .DS_Store
 *.pem

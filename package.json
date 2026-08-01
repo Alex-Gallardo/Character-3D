@@ -3,21 +3,24 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "copy:xr": "node scripts/copy-xr-engine.mjs",
+    "postinstall": "npm run copy:xr",
+    "predev": "npm run copy:xr",
     "dev": "next dev",
+    "prebuild": "npm run copy:xr",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
   },
   "dependencies": {
-    "@google/model-viewer": "4.3.1",
+    "@8thwall/engine-binary": "^1.0.0",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.6.1",
     "@supabase/supabase-js": "^2.108.2",
     "next": "16.2.12",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "three": "^0.183.2",
-    "tus-js-client": "^4.3.1"
+    "three": "^0.183.2"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

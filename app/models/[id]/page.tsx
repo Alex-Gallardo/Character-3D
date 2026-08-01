@@ -132,11 +132,8 @@ export default function ModelDetailPage() {
           </section>
 
           <ARLauncher
-            key={`ar-${model.url}`}
-            url={model.url}
             title={getModelTitle(model.name)}
             modelId={model.id}
-            userId={session.user.id}
           />
 
           <section className="detail-info" aria-label="Información del modelo">
