@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./glb-viewer.css";
 
 export const metadata: Metadata = {
   title: "GLB Viewer",

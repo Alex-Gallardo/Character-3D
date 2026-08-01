@@ -4,11 +4,13 @@
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Stage, useGLTF } from "@react-three/drei";
 import { Suspense } from "react";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 
 // Carga el GLB desde una URL y mete su escena en la del canvas.
 function Model({ url }: { url: string }) {
-  // useGLTF descarga, parsea y cachea el archivo.
-  const { scene } = useGLTF(url);
+  const { scene } = useGLTF(url, true, false, (loader) => {
+    loader.setMeshoptDecoder(MeshoptDecoder);
+  });
   // <primitive> inyecta un objeto Three.js "crudo" dentro del árbol de r3f.
   return <primitive object={scene} />;
 }

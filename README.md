@@ -17,6 +17,10 @@ modelos y los visualiza directamente en el navegador.
 - Politicas RLS para aislar modelos por usuario.
 - URLs firmadas temporales para visualizar archivos privados.
 - Visor 3D con rotacion, zoom y paneo.
+- Realidad aumentada WebAR dentro del navegador en iOS y Android.
+- Permiso explicito de camara y movimiento antes de iniciar AR.
+- Seguimiento SLAM de superficies, colocacion, giro y escala del modelo.
+- Ruta AR aislada para cargar una sola copia del GLB y proteger la memoria movil.
 - Interfaz responsive con estilo oscuro, suave y enfocado en modelos 3D.
 
 ## Stack
@@ -26,7 +30,7 @@ modelos y los visualiza directamente en el navegador.
 | Framework | Next.js App Router |
 | Lenguaje | TypeScript |
 | UI | React |
-| 3D | Three.js, React Three Fiber, Drei |
+| 3D y AR | Three.js, React Three Fiber, Drei, 8th Wall Engine |
 | Auth | Supabase Auth |
 | Storage | Supabase Storage |
 | Base de datos | Supabase Postgres |
@@ -36,15 +40,21 @@ modelos y los visualiza directamente en el navegador.
 
 ```text
 app/
-  page.tsx          Pantalla protegida y visor principal
-  glb-viewer.css   Estilos de login, layout y visor
+  page.tsx                 Biblioteca privada de modelos
+  models/[id]/page.tsx     Ficha y visor 3D
+  models/[id]/ar/page.tsx  Experiencia WebAR dedicada
+  glb-viewer.css           Estilos de la aplicacion
 components/
-  AuthView.tsx     Login, registro y Google OAuth
-  UploadModel.tsx  Subida privada de modelos GLB
-  ModelViewer.tsx  Canvas WebGL con controles 3D
+  AuthView.tsx             Login, registro y Google OAuth
+  ARLauncher.tsx           Acceso a la ruta AR
+  WebARViewer.tsx          Camara, SLAM y colocacion del GLB
+  UploadModel.tsx          Subida privada de modelos GLB
+  ModelViewer.tsx          Canvas WebGL con controles 3D
 lib/
-  supabase.ts      Cliente Supabase del navegador
-setup.sql          Bucket, tabla y politicas RLS
+  supabase.ts              Cliente Supabase del navegador
+scripts/
+  copy-xr-engine.mjs       Copia el runtime AR para servirlo localmente
+setup.sql                  Bucket, tabla y politicas RLS
 ```
 
 ## Instalacion local
@@ -97,6 +107,28 @@ Cada archivo se guarda con esta forma:
 ```
 
 Eso permite que Supabase limite el acceso al propietario del archivo.
+
+## Realidad aumentada
+
+- El boton de la ficha abre `/models/[id]/ar`; la ficha y su visor WebGL dejan
+  de ejecutarse antes de iniciar la camara.
+- La ruta AR prepara el motor, pero no solicita permisos ni abre la camara hasta
+  que el usuario pulsa `Activar camara`.
+- El motor 8th Wall usa SLAM visual directamente sobre el video para detectar
+  un plano horizontal en Safari, Chrome, Brave y otros navegadores moviles
+  modernos, sin depender de WebXR en iPhone.
+- El GLB se descarga una sola vez dentro de la sesion AR y usa `MeshoptDecoder`
+  cuando el archivo contiene compresion `EXT_meshopt_compression`.
+- El dominio de produccion debe usar HTTPS. Una IP local servida por HTTP no
+  puede solicitar camara; para pruebas fisicas usa un tunel HTTPS.
+- Las superficies con textura, contraste y buena iluminacion ofrecen un anclaje
+  mas estable que mesas lisas o con reflejos.
+
+`@8thwall/engine-binary` se copia automaticamente a
+`public/vendor/8thwall` durante `postinstall`, `predev` y `prebuild`. Los
+archivos generados no se versionan. El motor SLAM se distribuye con una licencia
+binaria de uso limitado; la experiencia conserva la atribucion y el enlace a
+la licencia de Niantic Spatial.
 
 ## Autenticacion con email
 
@@ -160,7 +192,6 @@ npm run build
 ## Roadmap sugerido
 
 - Eliminacion de modelos desde la interfaz.
-- Vista de detalles por modelo.
 - Compresion DRACO para modelos pesados.
 - Previews o thumbnails por archivo.
 - Validacion server-side con Route Handlers.

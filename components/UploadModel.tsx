@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { supabase, BUCKET } from "@/lib/supabase";
+import { BUCKET, supabase } from "@/lib/supabase";
 
 type Props = {
   userId: string;
@@ -54,8 +54,8 @@ export default function UploadModel({ userId, onUploaded }: Props) {
 
       onUploaded();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Error desconocido";
-      setError(`No se pudo subir: ${msg}`);
+      const message = err instanceof Error ? err.message : "Error desconocido";
+      setError(`No se pudo subir: ${message}`);
     } finally {
       setBusy(false);
     }
@@ -64,7 +64,19 @@ export default function UploadModel({ userId, onUploaded }: Props) {
   return (
     <div
       className={`dropzone ${dragging ? "is-dragging" : ""} ${busy ? "is-busy" : ""}`}
-      onClick={() => inputRef.current?.click()}
+      role="button"
+      tabIndex={busy ? -1 : 0}
+      aria-disabled={busy}
+      aria-label="Seleccionar un archivo GLB para subir"
+      onClick={() => {
+        if (!busy) inputRef.current?.click();
+      }}
+      onKeyDown={(event) => {
+        if (!busy && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          inputRef.current?.click();
+        }
+      }}
       onDragOver={(event) => {
         event.preventDefault();
         setDragging(true);
@@ -90,7 +102,7 @@ export default function UploadModel({ userId, onUploaded }: Props) {
       />
 
       {busy ? (
-        <p className="dropzone__title">Subiendo...</p>
+        <p className="dropzone__title">Subiendo modelo...</p>
       ) : (
         <>
           <p className="dropzone__title">Arrastra un .glb o haz clic</p>
